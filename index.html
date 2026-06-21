@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat</title>
+<style>
+  :root{
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --border: #e2e2e2;
+    --text: #1a1a1a;
+    --text-dim: #6b6b6b;
+    --accent: #2563eb;
+    --accent-dim: #eef2ff;
+    --user-bubble: #2563eb;
+    --user-text: #ffffff;
+    --bot-bubble: #f1f1f1;
+    --bot-text: #1a1a1a;
+    --danger: #d92d20;
+    --radius: 10px;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    height: 100%;
+    margin: 0;
+  }
+
+  body{
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  header h1{
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.2px;
+  }
+
+  header .status{
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .header-left{ display: flex; flex-direction: column; }
+
+  .icon-btn{
+    border: 1px solid var(--border);
+    background: var(--panel);
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--text-dim);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .icon-btn:hover{
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .icon-btn svg{ width: 18px; height: 18px; }
+
+  .header-actions{ display:flex; gap: 8px; }
+
+  /* ---------- Chat area ---------- */
+  #chat{
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 0 10px;
+  }
+
+  #chat-inner{
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .empty-state{
+    margin: auto;
+    text-align: center;
+    color: var(--text-dim);
+    padding-top: 22vh;
+  }
+  .empty-state .title{
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .empty-state .sub{ font-size: 13px; }
+
+  .row{
+    display: flex;
+    width: 100%;
+  }
+  .row.user{ justify-content: flex-end; }
+  .row.assistant{ justify-content: flex-start; }
+
+  .bubble{
+    max-width: 78%;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+
+  .row.user .bubble{
+    background: var(--user-bubble);
+    color: var(--user-text);
+    border-bottom-right-radius: 3px;
+  }
+
+  .row.assistant .bubble{
+    background: var(--bot-bubble);
+    color: var(--bot-text);
+    border-bottom-left-radius: 3px;
+  }
+
+  .row.assistant .bubble.error{
+    background: #fef2f2;
+    color: var(--danger);
+    border: 1px solid #fecaca;
+  }
+
+  /* Markdown styling inside bubbles */
+  .bubble p{ margin: 0 0 8px; }
+  .bubble p:last-child{ margin-bottom: 0; }
+  .bubble ul, .bubble ol{ margin: 6px 0; padding-left: 22px; }
+  .bubble li{ margin: 2px 0; }
+  .bubble a{ color: inherit; text-decoration: underline; }
+  .bubble h1, .bubble h2, .bubble h3{
+    margin: 10px 0 6px;
+    line-height: 1.3;
+  }
+  .bubble h1{ font-size: 1.25em; }
+  .bubble h2{ font-size: 1.15em; }
+  .bubble h3{ font-size: 1.05em; }
+  .bubble blockquote{
+    margin: 6px 0;
+    padding: 2px 10px;
+    border-left: 3px solid currentColor;
+    opacity: 0.85;
+  }
+  .bubble code{
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: rgba(0,0,0,0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .row.user .bubble code{ background: rgba(255,255,255,0.2); }
+
+  .bubble pre{
+    background: #1e1e1e;
+    color: #e6e6e6;
+    padding: 10px 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+    font-size: 0.85em;
+  }
+  .bubble pre code{
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .bubble table{
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 0.9em;
+    width: 100%;
+  }
+  .bubble th, .bubble td{
+    border: 1px solid currentColor;
+    opacity: 0.95;
+    padding: 5px 8px;
+    text-align: left;
+  }
+  .bubble hr{
+    border: none;
+    border-top: 1px solid currentColor;
+    opacity: 0.3;
+    margin: 10px 0;
+  }
+
+  .typing-dots{
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px 0;
+  }
+  .typing-dots span{
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2){ animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3){ animation-delay: 0.4s; }
+  @keyframes blink{
+    0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+    40% { opacity: 1; transform: translateY(-2px); }
+  }
+
+  /* ---------- Input area ---------- */
+  #input-bar{
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+  #input-inner{
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 14px 18px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  #prompt{
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: var(--sans);
+    font-size: 14.5px;
+    line-height: 1.4;
+    max-height: 160px;
+    min-height: 42px;
+    color: var(--text);
+    background: var(--panel);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  #prompt:focus{ border-color: var(--accent); }
+
+  #send-btn, #stop-btn{
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  #send-btn:hover{ background: #1d4ed8; }
+  #send-btn:disabled{ background: #b9c6f0; cursor: not-allowed; }
+  #send-btn svg, #stop-btn svg{ width: 18px; height: 18px; }
+
+  #stop-btn{ background: var(--danger); display: none; }
+  #stop-btn:hover{ background: #b42318; }
+
+  .hint{
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    padding-bottom: 10px;
+  }
+
+  /* ---------- Settings modal ---------- */
+  .overlay{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .overlay.open{ display: flex; }
+
+  .modal{
+    background: var(--panel);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 420px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+  }
+
+  .modal h2{
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .modal .modal-sub{
+    margin: 0 0 18px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .field{ margin-bottom: 14px; }
+  .field label{
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: var(--text);
+  }
+  .field input{
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-family: var(--mono);
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus{ border-color: var(--accent); }
+  .field .field-hint{
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  .modal-actions{
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .btn{
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    transition: background 0.15s;
+  }
+  .btn:hover{ background: var(--bg); }
+  .btn.primary{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn.primary:hover{ background: #1d4ed8; }
+
+  ::-webkit-scrollbar{ width: 8px; }
+  ::-webkit-scrollbar-thumb{ background: #d7d7d7; border-radius: 8px; }
+  ::-webkit-scrollbar-track{ background: transparent; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Chat</h1>
+    <div class="status" id="status-line">No model configured</div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="clear-btn" title="Clear conversation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+    </button>
+    <button class="icon-btn" id="settings-btn" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="chat">
+  <div id="chat-inner">
+    <div class="empty-state" id="empty-state">
+      <div class="title">Start a conversation</div>
+      <div class="sub">Set your API connection in settings, then type a message below.</div>
+    </div>
+  </div>
+</div>
+
+<div id="input-bar">
+  <div id="input-inner">
+    <textarea id="prompt" placeholder="Type a message..." rows="1"></textarea>
+    <button id="send-btn" title="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>
+    </button>
+    <button id="stop-btn" title="Stop generating">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+    </button>
+  </div>
+  <div class="hint">Enter to send &middot; Shift+Enter for newline</div>
+</div>
+
+<!-- Settings Modal -->
+<div class="overlay" id="settings-overlay">
+  <div class="modal">
+    <h2>Settings</h2>
+    <p class="modal-sub">Connects to any OpenAI-compatible chat completions API.</p>
+
+    <div class="field">
+      <label for="base-url">Base URL</label>
+      <input type="text" id="base-url" placeholder="https://api.openai.com/v1" autocomplete="off">
+      <div class="field-hint">Endpoint without trailing slash. /chat/completions is appended automatically.</div>
+    </div>
+
+    <div class="field">
+      <label for="api-key">API Key</label>
+      <input type="password" id="api-key" placeholder="sk-..." autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="model-name">Model</label>
+      <input type="text" id="model-name" placeholder="gpt-4o-mini" autocomplete="off">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="settings-cancel">Cancel</button>
+      <button class="btn primary" id="settings-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- State ----------
+  let settings = {
+    baseUrl: "",
+    apiKey: "",
+    model: ""
+  };
+  let messages = []; // {role, content}
+  let isStreaming = false;
+  let abortController = null;
+
+  // ---------- Elements ----------
+  const chatInner = document.getElementById("chat-inner");
+  const chatEl = document.getElementById("chat");
+  const emptyState = document.getElementById("empty-state");
+  const promptEl = document.getElementById("prompt");
+  const sendBtn = document.getElementById("send-btn");
+  const stopBtn = document.getElementById("stop-btn");
+  const statusLine = document.getElementById("status-line");
+  const clearBtn = document.getElementById("clear-btn");
+
+  const settingsBtn = document.getElementById("settings-btn");
+  const settingsOverlay = document.getElementById("settings-overlay");
+  const settingsCancel = document.getElementById("settings-cancel");
+  const settingsSave = document.getElementById("settings-save");
+  const baseUrlInput = document.getElementById("base-url");
+  const apiKeyInput = document.getElementById("api-key");
+  const modelInput = document.getElementById("model-name");
+
+  // ---------- Settings persistence (in-memory only; no localStorage in this sandbox) ----------
+  function loadSettingsIntoForm(){
+    baseUrlInput.value = settings.baseUrl;
+    apiKeyInput.value = settings.apiKey;
+    modelInput.value = settings.model;
+  }
+
+  function updateStatusLine(){
+    if(settings.model && settings.baseUrl){
+      statusLine.textContent = settings.model;
+    } else {
+      statusLine.textContent = "No model configured";
+    }
+  }
+
+  function openSettings(){
+    loadSettingsIntoForm();
+    settingsOverlay.classList.add("open");
+    baseUrlInput.focus();
+  }
+  function closeSettings(){
+    settingsOverlay.classList.remove("open");
+  }
+
+  settingsBtn.addEventListener("click", openSettings);
+  settingsCancel.addEventListener("click", closeSettings);
+  settingsOverlay.addEventListener("click", (e) => {
+    if(e.target === settingsOverlay) closeSettings();
+  });
+
+  settingsSave.addEventListener("click", () => {
+    settings.baseUrl = baseUrlInput.value.trim().replace(/\/+$/, "");
+    settings.apiKey = apiKeyInput.value.trim();
+    settings.model = modelInput.value.trim();
+    updateStatusLine();
+    closeSettings();
+  });
+
+  // Open settings automatically if nothing configured yet and user tries to send
+  function settingsConfigured(){
+    return settings.baseUrl && settings.apiKey && settings.model;
+  }
+
+  // ---------- Minimal Markdown renderer ----------
+  function escapeHtml(str){
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderInline(text){
+    // escape first
+    let out = escapeHtml(text);
+    // inline code
+    out = out.replace(/`([^`]+?)`/g, (m, code) => `<code>${code}</code>`);
+    // bold
+    out = out.replace(/\*\*([^\*]+?)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/__([^_]+?)__/g, "<strong>$1</strong>");
+    // italic
+    out = out.replace(/(?<!\*)\*([^\*\n]+?)\*(?!\*)/g, "<em>$1</em>");
+    out = out.replace(/(?<!_)_([^_\n]+?)_(?!_)/g, "<em>$1</em>");
+    // links [text](url)
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return out;
+  }
+
+  function renderMarkdown(src){
+    if(!src) return "";
+
+    // Extract fenced code blocks first so inner content isn't touched by other rules
+    const codeBlocks = [];
+    src = src.replace(/```(\w*)\n?([\s\S]*?)```/g, (m, lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push({lang, code});
+      return `\u0000CODEBLOCK${idx}\u0000`;
+    });
+
+    const lines = src.split("\n");
+    let html = "";
+    let i = 0;
+    let inUl = false, inOl = false, inBlockquote = false;
+
+    function closeLists(){
+      if(inUl){ html += "</ul>"; inUl = false; }
+      if(inOl){ html += "</ol>"; inOl = false; }
+      if(inBlockquote){ html += "</blockquote>"; inBlockquote = false; }
+    }
+
+    while(i < lines.length){
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      // code block placeholder
+      const cbMatch = trimmed.match(/^\u0000CODEBLOCK(\d+)\u0000$/);
+      if(cbMatch){
+        closeLists();
+        const block = codeBlocks[parseInt(cbMatch[1], 10)];
+        const codeEscaped = escapeHtml(block.code.replace(/\n$/, ""));
+        html += `<pre><code>${codeEscaped}</code></pre>`;
+        i++;
+        continue;
+      }
+
+      // blank line
+      if(trimmed === ""){
+        closeLists();
+        i++;
+        continue;
+      }
+
+      // headings
+      let hMatch = trimmed.match(/^(#{1,3})\s+(.*)$/);
+      if(hMatch){
+        closeLists();
+        const level = hMatch[1].length;
+        html += `<h${level}>${renderInline(hMatch[2])}</h${level}>`;
+        i++;
+        continue;
+      }
+
+      // horizontal rule
+      if(/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)){
+        closeLists();
+        html += "<hr>";
+        i++;
+        continue;
+      }
+
+      // blockquote
+      if(/^>\s?/.test(trimmed)){
+        if(!inBlockquote){
+          if(inUl){ html += "</ul>"; inUl = false; }
+          if(inOl){ html += "</ol>"; inOl = false; }
+          html += "<blockquote>";
+          inBlockquote = true;
+        }
+        html += `<p>${renderInline(trimmed.replace(/^>\s?/, ""))}</p>`;
+        i++;
+        continue;
+      } else if(inBlockquote){
+        html += "</blockquote>";
+        inBlockquote = false;
+      }
+
+      // unordered list
+      let ulMatch = trimmed.match(/^[-*+]\s+(.*)$/);
+      if(ulMatch){
+        if(!inUl){
+          if(inOl){ html += "</ol>"; inOl = false; }
+          html += "<ul>";
+          inUl = true;
+        }
+        html += `<li>${renderInline(ulMatch[1])}</li>`;
+        i++;
+        continue;
+      } else if(inUl){
+        html += "</ul>";
+        inUl = false;
+      }
+
+      // ordered list
+      let olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+      if(olMatch){
+        if(!inOl){
+          if(inUl){ html += "</ul>"; inUl = false; }
+          html += "<ol>";
+          inOl = true;
+        }
+        html += `<li>${renderInline(olMatch[1])}</li>`;
+        i++;
+        continue;
+      } else if(inOl){
+        html += "</ol>";
+        inOl = false;
+      }
+
+      // plain paragraph
+      html += `<p>${renderInline(trimmed)}</p>`;
+      i++;
+    }
+    closeLists();
+    return html;
+  }
+
+  // ---------- Chat rendering ----------
+  function hideEmptyState(){
+    if(emptyState && emptyState.parentNode){
+      emptyState.remove();
+    }
+  }
+
+  function scrollToBottom(){
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function createRow(role){
+    const row = document.createElement("div");
+    row.className = "row " + role;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    row.appendChild(bubble);
+    chatInner.appendChild(row);
+    return bubble;
+  }
+
+  function addUserMessage(text){
+    hideEmptyState();
+    const bubble = createRow("user");
+    bubble.textContent = text;
+    scrollToBottom();
+  }
+
+  function addTypingIndicator(){
+    hideEmptyState();
+    const bubble = createRow("assistant");
+    bubble.innerHTML = `<span class="typing-dots"><span></span><span></span><span></span></span>`;
+    scrollToBottom();
+    return bubble;
+  }
+
+  // ---------- Sending ----------
+  function autoResize(){
+    promptEl.style.height = "auto";
+    promptEl.style.height = Math.min(promptEl.scrollHeight, 160) + "px";
+  }
+  promptEl.addEventListener("input", autoResize);
+
+  promptEl.addEventListener("keydown", (e) => {
+    if(e.key === "Enter" && !e.shiftKey){
+      e.preventDefault();
+      handleSend();
+    }
+  });
+
+  sendBtn.addEventListener("click", handleSend);
+  stopBtn.addEventListener("click", () => {
+    if(abortController) abortController.abort();
+  });
+
+  clearBtn.addEventListener("click", () => {
+    if(isStreaming) return;
+    messages = [];
+    chatInner.innerHTML = "";
+    chatInner.appendChild(emptyState);
+  });
+
+  function setStreamingUI(streaming){
+    isStreaming = streaming;
+    sendBtn.style.display = streaming ? "none" : "flex";
+    stopBtn.style.display = streaming ? "flex" : "none";
+    promptEl.disabled = streaming;
+  }
+
+  function handleSend(){
+    if(isStreaming) return;
+    const text = promptEl.value.trim();
+    if(!text) return;
+
+    if(!settingsConfigured()){
+      openSettings();
+      return;
+    }
+
+    promptEl.value = "";
+    autoResize();
+
+    messages.push({role: "user", content: text});
+    addUserMessage(text);
+
+    streamAssistantReply();
+  }
+
+  async function streamAssistantReply(){
+    setStreamingUI(true);
+    const bubble = addTypingIndicator();
+    let accumulated = "";
+    let firstChunk = true;
+
+    abortController = new AbortController();
+
+    try{
+      const url = settings.baseUrl + "/chat/completions";
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + settings.apiKey
+        },
+        body: JSON.stringify({
+          model: settings.model,
+          messages: messages,
+          stream: true
+        }),
+        signal: abortController.signal
+      });
+
+      if(!resp.ok || !resp.body){
+        let errText = "";
+        try{ errText = await resp.text(); }catch(e){}
+        throw new Error(`Request failed (${resp.status}): ${errText || resp.statusText}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while(true){
+        const {done, value} = await reader.read();
+        if(done) break;
+
+        buffer += decoder.decode(value, {stream: true});
+        const lines = buffer.split("\n");
+        buffer = lines.pop(); // keep incomplete line in buffer
+
+        for(const rawLine of lines){
+          const line = rawLine.trim();
+          if(!line) continue;
+          if(!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if(data === "[DONE]") continue;
+
+          let parsed;
+          try{
+            parsed = JSON.parse(data);
+          } catch(e){
+            continue; // skip malformed chunk
+          }
+
+          const delta = parsed?.choices?.[0]?.delta?.content
+                     ?? parsed?.choices?.[0]?.message?.content
+                     ?? "";
+
+          if(delta){
+            if(firstChunk){
+              bubble.innerHTML = "";
+              firstChunk = false;
+            }
+            accumulated += delta;
+            bubble.innerHTML = renderMarkdown(accumulated);
+            scrollToBottom();
+          }
+        }
+      }
+
+      if(firstChunk){
+        // No content ever arrived
+        bubble.innerHTML = "";
+        accumulated = "(empty response)";
+        bubble.textContent = accumulated;
+      }
+
+      messages.push({role: "assistant", content: accumulated});
+
+    } catch(err){
+      if(err.name === "AbortError"){
+        if(accumulated){
+          messages.push({role: "assistant", content: accumulated});
+        } else {
+          bubble.innerHTML = "";
+          bubble.textContent = "(stopped)";
+        }
+      } else {
+        bubble.classList.add("error");
+        bubble.innerHTML = "";
+        bubble.textContent = "Error: " + err.message;
+      }
+    } finally {
+      setStreamingUI(false);
+      abortController = null;
+      scrollToBottom();
+    }
+  }
+
+  // ---------- Init ----------
+  updateStatusLine();
+  autoResize();
+})();
+</script>
+
+</body>
+</html>
